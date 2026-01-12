@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+dist/
+target/
+build/
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.iml
+.DS_Store
+
+# Logs
+*.log
+npm-debug.log*
+
+# System
+Thumbs.db

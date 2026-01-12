@@ -1,0 +1,207 @@
+/*
+-- School Management System - Database Schema
+-- MySQL Script
+
+-- Drop existing tables if needed (for fresh setup)
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS asistencias, notas, observaciones, justificaciones;
+DROP TABLE IF EXISTS estudiante_curso, curso_docente, estudiante_padre;
+DROP TABLE IF EXISTS estudiantes, docentes, padres, cursos, aulas, usuarios;
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- Usuarios (Base table for all user types)
+CREATE TABLE IF NOT EXISTS usuarios (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(100) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    nombre VARCHAR(100) NOT NULL,
+    apellido VARCHAR(100) NOT NULL,
+    dni VARCHAR(20),
+    telefono VARCHAR(20),
+    direccion VARCHAR(255),
+    rol ENUM('ADMINISTRADOR', 'DOCENTE', 'PADRE', 'ESTUDIANTE') NOT NULL,
+    activo BOOLEAN DEFAULT TRUE,
+    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    fecha_actualizacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_username (username),
+    INDEX idx_rol (rol)
+);
+
+-- Aulas (Classrooms/Grades)
+CREATE TABLE IF NOT EXISTS aulas (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    grado VARCHAR(50) NOT NULL,
+    seccion VARCHAR(10),
+    nivel VARCHAR(50),
+    sede VARCHAR(100),
+    capacidad INT,
+    activo BOOLEAN DEFAULT TRUE,
+    INDEX idx_grado (grado)
+);
+
+-- Cursos (Courses/Subjects)
+CREATE TABLE IF NOT EXISTS cursos (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    codigo VARCHAR(20) UNIQUE,
+    descripcion TEXT,
+    creditos INT,
+    activo BOOLEAN DEFAULT TRUE
+);
+
+-- Estudiantes (Students - extends usuarios)
+CREATE TABLE IF NOT EXISTS estudiantes (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    usuario_id BIGINT NOT NULL,
+    codigo_estudiante VARCHAR(20) UNIQUE,
+    aula_id BIGINT,
+    fecha_nacimiento DATE,
+    genero VARCHAR(10),
+    activo BOOLEAN DEFAULT TRUE,
+    FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (aula_id) REFERENCES aulas(id) ON DELETE SET NULL,
+    INDEX idx_aula (aula_id),
+    INDEX idx_codigo (codigo_estudiante)
+);
+
+-- Docentes (Teachers - extends usuarios)
+CREATE TABLE IF NOT EXISTS docentes (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    usuario_id BIGINT NOT NULL,
+    codigo_docente VARCHAR(20) UNIQUE,
+    especialidad VARCHAR(100),
+    titulo VARCHAR(100),
+    fecha_ingreso DATE,
+    activo BOOLEAN DEFAULT TRUE,
+    FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+    INDEX idx_codigo (codigo_docente)
+);
+
+-- Padres (Parents - extends usuarios)
+CREATE TABLE IF NOT EXISTS padres (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    usuario_id BIGINT NOT NULL,
+    ocupacion VARCHAR(100),
+    lugar_trabajo VARCHAR(150),
+    activo BOOLEAN DEFAULT TRUE,
+    FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+);
+
+-- Relación Estudiante-Padre (Many-to-Many)
+CREATE TABLE IF NOT EXISTS estudiante_padre (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    estudiante_id BIGINT NOT NULL,
+    padre_id BIGINT NOT NULL,
+    tipo_relacion VARCHAR(50),
+    es_tutor_principal BOOLEAN DEFAULT FALSE,
+    FOREIGN KEY (estudiante_id) REFERENCES estudiantes(id) ON DELETE CASCADE,
+    FOREIGN KEY (padre_id) REFERENCES padres(id) ON DELETE CASCADE,
+    UNIQUE KEY unique_estudiante_padre (estudiante_id, padre_id)
+);
+
+-- Relación Curso-Docente (Asignación de profesores a cursos)
+CREATE TABLE IF NOT EXISTS curso_docente (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    curso_id BIGINT NOT NULL,
+    docente_id BIGINT NOT NULL,
+    periodo VARCHAR(20),
+    anio INT,
+    activo BOOLEAN DEFAULT TRUE,
+    FOREIGN KEY (curso_id) REFERENCES cursos(id) ON DELETE CASCADE,
+    FOREIGN KEY (docente_id) REFERENCES docentes(id) ON DELETE CASCADE,
+    INDEX idx_periodo (periodo, anio)
+);
+
+-- Relación Estudiante-Curso (Matrícula en cursos)
+CREATE TABLE IF NOT EXISTS estudiante_curso (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    estudiante_id BIGINT NOT NULL,
+    curso_id BIGINT NOT NULL,
+    periodo VARCHAR(20),
+    anio INT,
+    activo BOOLEAN DEFAULT TRUE,
+    FOREIGN KEY (estudiante_id) REFERENCES estudiantes(id) ON DELETE CASCADE,
+    FOREIGN KEY (curso_id) REFERENCES cursos(id) ON DELETE CASCADE,
+    INDEX idx_periodo (periodo, anio)
+);
+
+-- Asistencias (Attendance Records)
+CREATE TABLE IF NOT EXISTS asistencias (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    estudiante_id BIGINT NOT NULL,
+    curso_id BIGINT NOT NULL,
+    fecha DATE NOT NULL,
+    estado ENUM('PRESENTE', 'AUSENTE', 'TARDANZA') NOT NULL,
+    observacion TEXT,
+    registrado_por BIGINT,
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (estudiante_id) REFERENCES estudiantes(id) ON DELETE CASCADE,
+    FOREIGN KEY (curso_id) REFERENCES cursos(id) ON DELETE CASCADE,
+    FOREIGN KEY (registrado_por) REFERENCES usuarios(id) ON DELETE SET NULL,
+    INDEX idx_fecha (fecha),
+    INDEX idx_estudiante_fecha (estudiante_id, fecha),
+    UNIQUE KEY unique_asistencia (estudiante_id, curso_id, fecha)
+);
+
+-- Justificaciones (Absence Justifications)
+CREATE TABLE IF NOT EXISTS justificaciones (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    asistencia_id BIGINT NOT NULL,
+    estudiante_id BIGINT NOT NULL,
+    motivo TEXT NOT NULL,
+    documento_adjunto VARCHAR(255),
+    estado ENUM('PENDIENTE', 'APROBADA', 'RECHAZADA') DEFAULT 'PENDIENTE',
+    presentado_por BIGINT,
+    revisado_por BIGINT,
+    fecha_presentacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    fecha_revision TIMESTAMP NULL,
+    FOREIGN KEY (asistencia_id) REFERENCES asistencias(id) ON DELETE CASCADE,
+    FOREIGN KEY (estudiante_id) REFERENCES estudiantes(id) ON DELETE CASCADE,
+    FOREIGN KEY (presentado_por) REFERENCES usuarios(id) ON DELETE SET NULL,
+    FOREIGN KEY (revisado_por) REFERENCES usuarios(id) ON DELETE SET NULL,
+    INDEX idx_estado (estado),
+    INDEX idx_estudiante (estudiante_id)
+);
+
+-- Notas (Grades)
+CREATE TABLE IF NOT EXISTS notas (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    estudiante_id BIGINT NOT NULL,
+    curso_id BIGINT NOT NULL,
+    tipo_evaluacion VARCHAR(50),
+    nota DECIMAL(5, 2) NOT NULL,
+    peso DECIMAL(5, 2),
+    periodo VARCHAR(20),
+    anio INT,
+    fecha_evaluacion DATE,
+    registrado_por BIGINT,
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (estudiante_id) REFERENCES estudiantes(id) ON DELETE CASCADE,
+    FOREIGN KEY (curso_id) REFERENCES cursos(id) ON DELETE CASCADE,
+    FOREIGN KEY (registrado_por) REFERENCES usuarios(id) ON DELETE SET NULL,
+    INDEX idx_estudiante_curso (estudiante_id, curso_id),
+    INDEX idx_periodo (periodo, anio)
+);
+
+-- Observaciones (Teacher's Observations/Comments)
+CREATE TABLE IF NOT EXISTS observaciones (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    estudiante_id BIGINT NOT NULL,
+    curso_id BIGINT,
+    comentario TEXT NOT NULL,
+    tipo VARCHAR(50),
+    fecha DATE,
+    registrado_por BIGINT,
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (estudiante_id) REFERENCES estudiantes(id) ON DELETE CASCADE,
+    FOREIGN KEY (curso_id) REFERENCES cursos(id) ON DELETE SET NULL,
+    FOREIGN KEY (registrado_por) REFERENCES usuarios(id) ON DELETE SET NULL,
+    INDEX idx_estudiante (estudiante_id),
+    INDEX idx_fecha (fecha)
+);
+
+-- Initial Admin User (username: admin, password: admin123)
+INSERT IGNORE INTO usuarios (username, password, nombre, apellido, rol, activo) 
+VALUES ('admin', '$2a$10$hKDVYxLefVHV/vtuPhWD3OigtRyAY2G6FgHEjM4p.R1kyCqbgVvbe', 'Administrador', 'Sistema', 'ADMINISTRADOR', TRUE);
+*/

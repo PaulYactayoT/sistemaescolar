@@ -1,0 +1,14 @@
+{
+    "properties": [
+        {
+            "name": "jwt.secret",
+            "type": "java.lang.String",
+            "description": "Secret key for JWT token generation and validation. Must be at least 256 bits."
+        },
+        {
+            "name": "jwt.expiration",
+            "type": "java.lang.Long",
+            "description": "JWT token expiration time in milliseconds. Default: 86400000 (24 hours)."
+        }
+    ]
+}
